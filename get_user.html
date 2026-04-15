@@ -1,0 +1,37 @@
+<?php
+header("Access-Control-Allow-Origin: *");
+header("Content-Type: application/json; charset=UTF-8");
+include 'config.php';
+
+// استقبال البيانات من الرابط (JavaScript)
+$user_id = $_GET['id'] ?? null;
+$username = $_GET['username'] ?? 'Player';
+$ref_by = $_GET['ref_by'] ?? null; // معرف الشخص الذي أرسل الرابط
+
+if ($user_id) {
+    $tg_id = $conn->real_escape_string($user_id);
+    $uname = $conn->real_escape_string($username);
+
+    // 1. البحث عن المستخدم في القاعدة
+    $result = $conn->query("SELECT balance, referral_count FROM users WHERE telegram_id = '$tg_id'");
+
+    if ($result && $result->num_rows > 0) {
+        // المستخدم موجود مسبقاً، نرسل بياناته فقط
+        echo json_encode($result->fetch_assoc());
+    } else {
+        // 2. مستخدم جديد! نقوم بإنشاء حساب له
+        $conn->query("INSERT INTO users (telegram_id, username, balance, referral_count) VALUES ('$tg_id', '$uname', 0, 0)");
+
+        // 3. هل جاء عن طريق رابط إحالة؟
+        if ($ref_by && $ref_by != $tg_id) {
+            $ref_id = $conn->real_escape_string($ref_by);
+            
+            // إضافة المكافأة للشخص الذي دعاه (مثلاً 5000 عملة) وزيادة عداد أصدقائه
+            $conn->query("UPDATE users SET balance = balance + 5000, referral_count = referral_count + 1 WHERE telegram_id = '$ref_id'");
+        }
+
+        // إرسال بيانات المستخدم الجديد (صفرية)
+        echo json_encode(["balance" => 0, "referral_count" => 0]);
+    }
+}
+?>

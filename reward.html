@@ -1,0 +1,50 @@
+<?php
+/**
+ * NEXUS CLICK - Reward System
+ * هذا الملف مسؤول عن إضافة العملات للمستخدم بعد مشاهدة الإعلانات
+ */
+
+header('Content-Type: application/json');
+include 'db.php'; // تأكد أن ملف db.php يحتوي على اتصال قاعدة البيانات الصحيح
+
+// 1. استلام آيدي المستخدم (يدعم التسميات المختلفة من Adsgram أو السكربت)
+$user_id = $_REQUEST['user_id'] ?? $_REQUEST['telegram_id'] ?? null;
+
+// 2. استلام قيمة المكافأة (إذا لم ترسل، يتم افتراض 10,000 عملة)
+$reward_amount = isset($_GET['amount']) ? intval($_GET['amount']) : 10000;
+
+if (!$user_id) {
+    echo json_encode(['success' => false, 'message' => 'User ID is missing']);
+    exit;
+}
+
+try {
+    // 3. تحديث رصيد المستخدم في قاعدة البيانات
+    // نستخدم prepare لحماية الموقع من SQL Injection
+    $stmt = $conn->prepare("UPDATE users SET balance = balance + ? WHERE telegram_id = ?");
+    $stmt->bind_param("ii", $reward_amount, $user_id);
+    
+    if ($stmt->execute()) {
+        // 4. جلب الرصيد الجديد لإرساله إلى واجهة اللعبة
+        $query = "SELECT balance FROM users WHERE telegram_id = ?";
+        $get_stmt = $conn->prepare($query);
+        $get_stmt->bind_param("i", $user_id);
+        $get_stmt->execute();
+        $result = $get_stmt->get_result();
+        $user_data = $result->fetch_assoc();
+
+        echo json_encode([
+            'success' => true,
+            'new_balance' => $user_data['balance'],
+            'added' => $reward_amount
+        ]);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'Failed to update balance']);
+    }
+
+} catch (Exception $e) {
+    echo json_encode(['success' => false, 'message' => 'Server error: ' . $e->getMessage()]);
+}
+
+$conn->close();
+?>

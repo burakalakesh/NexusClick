@@ -1,0 +1,25 @@
+<?php
+// update_balance.php
+include 'db.php';
+
+// محاولة جلب البيانات بأكثر من طريقة لضمان الوصول إليها
+$id = $_POST['telegram_id'] ?? $_REQUEST['telegram_id'] ?? null;
+$bal = $_POST['balance'] ?? $_REQUEST['balance'] ?? null;
+
+if ($id && $bal !== null) {
+    try {
+        // تحديث أو إدخال البيانات
+        $stmt = $pdo->prepare("INSERT INTO users (telegram_id, balance) VALUES (?, ?) 
+                                ON DUPLICATE KEY UPDATE balance = ?");
+        $stmt->execute([$id, $bal, $bal]);
+        
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'success', 'new_balance' => $bal]);
+    } catch (PDOException $e) {
+        header('Content-Type: application/json', true, 500);
+        echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    }
+} else {
+    echo json_encode(['status' => 'no_data_received']);
+}
+?>

@@ -1,0 +1,82 @@
+import telebot
+from telebot import types
+import mysql.connector
+
+# --- إعدادات البوت ---
+API_TOKEN = '8600680678:AAGutXieaARHQa3XwAdOQJK3zf2vDebKvAo'
+GAME_URL = "https://nexusfree.free.nf"
+
+# --- إعدادات قاعدة البيانات المحدثة من لقطة الشاشة ---
+db_config = {
+    'host': 'sql201.infinityfree.com', 
+    'user': 'if0_41662547',
+    'password': 'Burak241999',
+    'database': 'if0_41662547_nexus' 
+}
+
+bot = telebot.TeleBot(API_TOKEN)
+
+def get_db_connection():
+    try:
+        return mysql.connector.connect(**db_config)
+    except mysql.connector.Error as err:
+        print(f"خطأ في الاتصال: {err}")
+        return None
+
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    user_id = message.from_user.id
+    user_name = message.from_user.first_name
+    username_tg = message.from_user.username if message.from_user.username else user_name
+    
+    text_parts = message.text.split()
+    referrer_id = text_parts[1] if len(text_parts) > 1 else None
+
+    conn = get_db_connection()
+    if conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT telegram_id FROM users WHERE telegram_id = %s", (user_id,))
+            is_new_user = cursor.fetchone() is None
+
+            if is_new_user:
+                if referrer_id and referrer_id.isdigit() and int(referrer_id) != user_id:
+                    # إضافة المستخدم مع حفظ اسم المستخدم ليتوافق مع الجدول
+                    cursor.execute(
+                        "INSERT INTO users (telegram_id, username, balance) VALUES (%s, %s, %s)",
+                        (user_id, username_tg, 0)
+                    )
+                    # تحديث بيانات الداعي
+                    cursor.execute(
+                        "UPDATE users SET balance = balance + 50000, referral_count = referral_count + 1 WHERE telegram_id = %s",
+                        (referrer_id,)
+                    )
+                    try:
+                        bot.send_message(referrer_id, f"🎉 صديقك {user_name} انضم! حصلت على 50,000 عملة.")
+                    except:
+                        pass 
+                else:
+                    cursor.execute("INSERT INTO users (telegram_id, username, balance) VALUES (%s, %s, 0)", (user_id, username_tg))
+                
+                conn.commit()
+            
+            cursor.close()
+            conn.close()
+        except Exception as e:
+            print(f"خطأ في العمليات: {e}")
+
+    # --- واجهة الأزرار ---
+    markup = types.InlineKeyboardMarkup()
+    game_button = types.InlineKeyboardButton(text="🚀 ابدأ اللعب الآن", web_app=types.WebAppInfo(url=GAME_URL))
+    channel_button = types.InlineKeyboardButton(text="📢 قناة التحديثات", url="https://t.me/buraknexusfree")
+    markup.add(game_button)
+    markup.add(channel_button)
+
+    welcome_text = (
+        f"أهلاً بك يا {user_name} في NEXUS CLICK! 🏆\n\n"
+        "💡 نصيحة: ادعُ أصدقاءك واربح 50,000 عملة عن كل شخص!"
+    )
+    bot.send_message(message.chat.id, welcome_text, reply_markup=markup)
+
+print("البوت يعمل الآن...")
+bot.infinity_polling()

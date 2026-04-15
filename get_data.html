@@ -1,0 +1,41 @@
+<?php
+// استدعاء ملف الاتصال الموحد
+include 'config.php'; 
+
+header('Content-Type: application/json');
+
+// التحقق من وصول المعرف (سواء باسم tg_id أو id لزيادة التوافق)
+$user_id = $_GET['tg_id'] ?? $_GET['id'] ?? null;
+
+if ($user_id) {
+    $tg_id = $conn->real_escape_string($user_id);
+    
+    // جلب الرصيد و الـ PPH (الربح لكل ساعة أو التعدين)
+    // ملاحظة: تأكد أن هذه الأعمدة موجودة في جدول users لديك
+    $result = $conn->query("SELECT balance, pph FROM users WHERE telegram_id = '$tg_id'");
+    
+    if ($result && $result->num_rows > 0) {
+        $data = $result->fetch_assoc();
+        
+        // إرسال البيانات كأرقام حقيقية (float/int) ليفهمها JavaScript فوراً
+        echo json_encode([
+            "status" => "success",
+            "balance" => (float)$data['balance'],
+            "pph" => (int)$data['pph']
+        ]);
+    } else {
+        // إذا كان المستخدم جديداً، نرسل قيم صفرية بدلاً من خطأ
+        echo json_encode([
+            "status" => "new_user",
+            "balance" => 0, 
+            "pph" => 0
+        ]);
+    }
+} else {
+    // في حال لم يرسل التطبيق أي معرف
+    echo json_encode([
+        "status" => "error", 
+        "message" => "no_id_provided"
+    ]);
+}
+?>

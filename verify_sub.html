@@ -1,0 +1,21 @@
+<?php
+header("Content-Type: application/json");
+$botToken = "8600680678:AAGutXieaARHQa3XwAdOQJK3zf2vDebKvAo"; // ضع هنا توكن البوت الخاص بك
+$channelId = "@buraknexusfree"; // يوزر القناة
+$userId = $_GET['user_id'];
+
+if (!$userId) {
+    echo json_encode(["status" => "error"]);
+    exit;
+}
+
+$url = "https://api.telegram.org/bot$botToken/getChatMember?chat_id=$channelId&user_id=$userId";
+$response = file_get_contents($url);
+$data = json_decode($response, true);
+
+if ($data['ok'] && in_array($data['result']['status'], ['member', 'administrator', 'creator'])) {
+    echo json_encode(["status" => "member"]);
+} else {
+    echo json_encode(["status" => "not_member"]);
+}
+?>

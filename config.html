@@ -1,0 +1,15 @@
+<?php
+// البيانات المستخرجة من لقطة الشاشة الجديدة
+$servername = "sql201.infinityfree.com"; // MySQL HOSTNAME من الصورة
+$username   = "if0_41662547";           // MYSQL USERNAME من الصورة
+$password   = "Burak241999";            // MYSQL PASSWORD من الصورة
+$dbname     = "if0_41662547_nexus";     // DATABASE NAME من القائمة في الصورة
+
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+if ($conn->connect_error) {
+    die(json_encode(["status" => "error", "message" => "فشل الاتصال"]));
+}
+
+$conn->set_charset("utf8mb4");
+?>

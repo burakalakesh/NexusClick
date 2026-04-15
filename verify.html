@@ -1,0 +1,16 @@
+<?php
+// verify.php
+$botToken = "8600680678:AAGutXieaARHQa3XwAdOQJK3zf2vDebKvAo";
+$channelId = "@buraknexusfree";
+$userId = $_GET['user_id'];
+
+$url = "https://api.telegram.org/bot$botToken/getChatMember?chat_id=$channelId&user_id=$userId";
+$res = file_get_contents($url);
+$data = json_decode($res, true);
+
+$isMember = false;
+if($data['ok'] && in_array($data['result']['status'], ['member', 'administrator', 'creator'])){
+    $isMember = true;
+}
+
+echo json_encode(['is_member' => $isMember]);
